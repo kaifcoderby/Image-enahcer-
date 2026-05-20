@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Image Enhancer</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header class="header">
+        <h1 class="logo">Image Enhancer</h1>
+    </header>
+
+    <section class="upload-section" id="uploadSection">
+        <div class="upload-container">
+            <div class="drop-zone" id="dropZone">
+                <div class="drop-zone-icon">&#128247;</div>
+                <p class="drop-zone-text">Drag &amp; drop your image here</p>
+                <p class="drop-zone-hint">or</p>
+                <label class="browse-btn" for="fileInput">Browse Files</label>
+                <input type="file" id="fileInput" accept="image/*" hidden>
+                <p class="supported-formats">Supports: JPG, PNG, GIF, WebP, BMP</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="workspace" id="workspace">
+        <div class="workspace-layout">
+            <aside class="controls-panel">
+                <h2 class="panel-title">Adjustments</h2>
+
+                <div class="slider-group">
+                    <div class="slider-header">
+                        <label for="brightness">Brightness</label>
+                        <span class="slider-value" id="brightnessValue">100</span>
+                    </div>
+                    <input type="range" id="brightness" min="0" max="200" value="100" class="slider">
+                </div>
+
+                <div class="slider-group">
+                    <div class="slider-header">
+                        <label for="contrast">Contrast</label>
+                        <span class="slider-value" id="contrastValue">100</span>
+                    </div>
+                    <input type="range" id="contrast" min="0" max="200" value="100" class="slider">
+                </div>
+
+                <div class="slider-group">
+                    <div class="slider-header">
+                        <label for="saturation">Saturation</label>
+                        <span class="slider-value" id="saturationValue">100</span>
+                    </div>
+                    <input type="range" id="saturation" min="0" max="200" value="100" class="slider">
+                </div>
+
+                <div class="slider-group">
+                    <div class="slider-header">
+                        <label for="sharpness">Sharpness</label>
+                        <span class="slider-value" id="sharpnessValue">0</span>
+                    </div>
+                    <input type="range" id="sharpness" min="0" max="100" value="0" class="slider">
+                </div>
+
+                <div class="slider-group">
+                    <div class="slider-header">
+                        <label for="blur">Blur</label>
+                        <span class="slider-value" id="blurValue">0</span>
+                    </div>
+                    <input type="range" id="blur" min="0" max="20" value="0" class="slider">
+                </div>
+
+                <h2 class="panel-title">Filter Presets</h2>
+                <div class="filter-grid">
+                    <button class="filter-btn" data-filter="grayscale">Grayscale</button>
+                    <button class="filter-btn" data-filter="sepia">Sepia</button>
+                    <button class="filter-btn" data-filter="invert">Invert</button>
+                    <button class="filter-btn" data-filter="vintage">Vintage</button>
+                    <button class="filter-btn" data-filter="warm">Warm</button>
+                    <button class="filter-btn" data-filter="cool">Cool</button>
+                </div>
+            </aside>
+
+            <main class="preview-area">
+                <div class="canvas-container" id="canvasContainer">
+                    <canvas id="canvas"></canvas>
+                </div>
+                <div class="action-bar">
+                    <button class="btn btn-secondary" id="resetBtn">Reset All</button>
+                    <button class="btn btn-secondary" id="compareBtn">Compare</button>
+                    <button class="btn btn-primary" id="downloadBtn">Download</button>
+                </div>
+            </main>
+        </div>
+    </section>
+
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="spinner"></div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>

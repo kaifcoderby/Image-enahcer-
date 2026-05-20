@@ -77,19 +77,40 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
+    // Maximum dimension for processing (images larger than this are downscaled)
+    var MAX_DIMENSION = 4096;
+
     // Load image
     function loadImage(file) {
         showLoading();
         var reader = new FileReader();
+        reader.onerror = function() {
+            hideLoading();
+            alert('Failed to read the file. Please try a different image.');
+        };
         reader.onload = function(e) {
             var img = new Image();
+            img.onerror = function() {
+                hideLoading();
+                alert('Failed to load the image. The file may be corrupted or unsupported.');
+            };
             img.onload = function() {
-                state.imageWidth = img.width;
-                state.imageHeight = img.height;
-                canvas.width = img.width;
-                canvas.height = img.height;
-                ctx.drawImage(img, 0, 0);
-                state.originalImageData = ctx.getImageData(0, 0, img.width, img.height);
+                var w = img.width;
+                var h = img.height;
+
+                // Downscale if either dimension exceeds the limit
+                if (w > MAX_DIMENSION || h > MAX_DIMENSION) {
+                    var scale = Math.min(MAX_DIMENSION / w, MAX_DIMENSION / h);
+                    w = Math.round(w * scale);
+                    h = Math.round(h * scale);
+                }
+
+                state.imageWidth = w;
+                state.imageHeight = h;
+                canvas.width = w;
+                canvas.height = h;
+                ctx.drawImage(img, 0, 0, w, h);
+                state.originalImageData = ctx.getImageData(0, 0, w, h);
                 uploadSection.style.display = 'none';
                 workspace.classList.add('visible');
                 hideLoading();
@@ -247,58 +268,64 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    // Apply all enhancements
+    // Core enhancement logic (synchronous, shared by both render and download)
+    function applyEnhancementsSync() {
+        if (!state.originalImageData) return;
+        var imageData = new ImageData(
+            new Uint8ClampedArray(state.originalImageData.data),
+            state.imageWidth,
+            state.imageHeight
+        );
+        var data = imageData.data;
+
+        // Apply adjustments
+        if (state.brightness !== 100) {
+            adjustBrightness(data, state.brightness);
+        }
+        if (state.contrast !== 100) {
+            adjustContrast(data, state.contrast);
+        }
+        if (state.saturation !== 100) {
+            adjustSaturation(data, state.saturation);
+        }
+
+        // Apply filter preset
+        if (state.activeFilter) {
+            switch (state.activeFilter) {
+                case 'grayscale': applyGrayscale(data); break;
+                case 'sepia': applySepia(data); break;
+                case 'invert': applyInvert(data); break;
+                case 'vintage': applyVintage(data); break;
+                case 'warm': applyWarm(data); break;
+                case 'cool': applyCool(data); break;
+            }
+        }
+
+        // Apply sharpness (needs full imageData for convolution)
+        if (state.sharpness > 0) {
+            ctx.putImageData(imageData, 0, 0);
+            imageData = ctx.getImageData(0, 0, state.imageWidth, state.imageHeight);
+            applySharpness(imageData, state.sharpness);
+        }
+
+        // Apply blur (needs full imageData for kernel)
+        if (state.blur > 0) {
+            ctx.putImageData(imageData, 0, 0);
+            imageData = ctx.getImageData(0, 0, state.imageWidth, state.imageHeight);
+            applyBlur(imageData, state.blur);
+        }
+
+        ctx.putImageData(imageData, 0, 0);
+    }
+
+    // Apply all enhancements (debounced via requestAnimationFrame for slider interaction)
     function applyAllEnhancements() {
         if (!state.originalImageData) return;
         if (animFrameId) {
             cancelAnimationFrame(animFrameId);
         }
         animFrameId = requestAnimationFrame(function() {
-            var imageData = new ImageData(
-                new Uint8ClampedArray(state.originalImageData.data),
-                state.imageWidth,
-                state.imageHeight
-            );
-            var data = imageData.data;
-
-            // Apply adjustments
-            if (state.brightness !== 100) {
-                adjustBrightness(data, state.brightness);
-            }
-            if (state.contrast !== 100) {
-                adjustContrast(data, state.contrast);
-            }
-            if (state.saturation !== 100) {
-                adjustSaturation(data, state.saturation);
-            }
-
-            // Apply filter preset
-            if (state.activeFilter) {
-                switch (state.activeFilter) {
-                    case 'grayscale': applyGrayscale(data); break;
-                    case 'sepia': applySepia(data); break;
-                    case 'invert': applyInvert(data); break;
-                    case 'vintage': applyVintage(data); break;
-                    case 'warm': applyWarm(data); break;
-                    case 'cool': applyCool(data); break;
-                }
-            }
-
-            // Apply sharpness (needs full imageData for convolution)
-            if (state.sharpness > 0) {
-                ctx.putImageData(imageData, 0, 0);
-                imageData = ctx.getImageData(0, 0, state.imageWidth, state.imageHeight);
-                applySharpness(imageData, state.sharpness);
-            }
-
-            // Apply blur (needs full imageData for kernel)
-            if (state.blur > 0) {
-                ctx.putImageData(imageData, 0, 0);
-                imageData = ctx.getImageData(0, 0, state.imageWidth, state.imageHeight);
-                applyBlur(imageData, state.blur);
-            }
-
-            ctx.putImageData(imageData, 0, 0);
+            applyEnhancementsSync();
             animFrameId = null;
         });
     }
@@ -395,6 +422,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Download button
     downloadBtn.addEventListener('click', function() {
+        // If comparing, re-apply enhancements so we export the enhanced image
+        if (state.isComparing) {
+            applyEnhancementsSync();
+        }
         canvas.toBlob(function(blob) {
             var url = URL.createObjectURL(blob);
             var a = document.createElement('a');
@@ -404,6 +435,10 @@ document.addEventListener('DOMContentLoaded', function() {
             a.click();
             document.body.removeChild(a);
             URL.revokeObjectURL(url);
+            // Restore original on canvas if we were comparing
+            if (state.isComparing) {
+                ctx.putImageData(state.originalImageData, 0, 0);
+            }
         }, 'image/png');
     });
 
